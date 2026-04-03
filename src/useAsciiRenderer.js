@@ -13,19 +13,25 @@
 import { useRef, useCallback, useEffect } from 'react';
 import { prepare, layout } from '@chenglou/pretext';
 
-// ── Character sets (dense → sparse = dark → bright) ───────────────────────
+// ── Character sets ────────────────────────────────────────────────────────
+// Ordering is now SPARSE → DENSE (right → left in brightness space).
+// The renderer inverts brightness before indexing, so:
+//   bright pixel → index 0 → SPACE/sparse char → appears dark/empty on dark bg
+//   dark  pixel  → last index → dense char → bright color → looks correct
+// For SCREEN display (dark background) this is the correct convention.
 export const CHARSETS = {
-  standard: { label: 'Standard', chars: '@#S%?*+;:,. ' },
+  standard: { label: 'Standard', chars: ' .,;:+*?%S#@' },
   detailed:  {
     label: 'Detailed',
-    chars: '$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/|()1{}[]?-_+~<>i!lI;:,"^\'. ',
+    chars: " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",
   },
-  blocks:   { label: 'Blocks',  chars: '█▓▒░ ' },
-  minimal:  { label: 'Minimal', chars: '#+-. ' },
-  binary:   { label: 'Binary',  chars: '10 ' },
+  blocks:   { label: 'Blocks',  chars: ' ░▒▓█' },
+  minimal:  { label: 'Minimal', chars: ' .-+#' },
+  binary:   { label: 'Binary',  chars: ' 01' },
   matrix:   {
     label: 'Matrix',
-    chars: 'ｦｧｨｩｪｫｬｭｮｯｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ ',
+    // No space: every pixel gets a katakana char → full-screen matrix coverage
+    chars: 'ｦｧｨｩｪｫｬｭｮｯｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ',
   },
 };
 
@@ -129,6 +135,11 @@ function _drawAsciiFrame(targetCanvas, offscreenCanvas, video, {
       // ITU-R BT.601 perceptual brightness
       const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 
+      // Dark-background screen mapping:
+      //   Charsets are ordered SPARSE→DENSE (space first, '@' last).
+      //   We use brightness directly:
+      //     brightness≈0 → index 0 → space → black ✓
+      //     brightness≈1 → index last → '@' → colored bright ✓
       const charIdx = Math.min(charCount - 1, Math.floor(brightness * charCount));
       const ch = charset[charIdx];
       if (!ch || ch === ' ') continue;
