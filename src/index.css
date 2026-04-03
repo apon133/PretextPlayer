@@ -1,0 +1,121 @@
+/* ═══════════════════════════════════════════════
+   ASCII VIDEO PLAYER — Global Design System
+   ═══════════════════════════════════════════════ */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  /* Color tokens */
+  --bg-deep:       #080b10;
+  --bg-surface:    #0e1117;
+  --bg-panel:      #141820;
+  --bg-card:       #1a2030;
+  --bg-elevated:   #1f2840;
+
+  --border-dim:    rgba(255,255,255,0.06);
+  --border-glow:   rgba(99,210,255,0.18);
+  --border-accent: rgba(99,210,255,0.4);
+
+  --text-primary:  #e8edf5;
+  --text-secondary:#8a96aa;
+  --text-muted:    #4a5568;
+
+  --accent-cyan:   #63d2ff;
+  --accent-blue:   #4a9eff;
+  --accent-purple: #a78bfa;
+  --accent-green:  #4ade80;
+  --accent-amber:  #fbbf24;
+
+  --grad-primary:  linear-gradient(135deg, #63d2ff 0%, #a78bfa 100%);
+  --grad-glow:     linear-gradient(135deg, rgba(99,210,255,0.12) 0%, rgba(167,139,250,0.12) 100%);
+  --grad-surface:  linear-gradient(180deg, #1a2030 0%, #141820 100%);
+
+  --shadow-sm:     0 2px 8px rgba(0,0,0,0.4);
+  --shadow-md:     0 8px 24px rgba(0,0,0,0.5);
+  --shadow-lg:     0 20px 60px rgba(0,0,0,0.7);
+  --shadow-glow:   0 0 40px rgba(99,210,255,0.12);
+
+  --radius-sm:     6px;
+  --radius-md:     12px;
+  --radius-lg:     20px;
+  --radius-xl:     28px;
+
+  --font-sans:     'Inter', system-ui, sans-serif;
+  --font-mono:     'JetBrains Mono', 'Fira Code', monospace;
+
+  --transition:    0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html, body, #root {
+  height: 100%;
+  width: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--bg-elevated);
+  border-radius: 100px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* Utility classes */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  border: 0;
+}
+
+/* Animated gradient bg */
+@keyframes gradientShift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 20px rgba(99,210,255,0.15); }
+  50%       { box-shadow: 0 0 40px rgba(99,210,255,0.30); }
+}
+
+@keyframes scanline {
+  from { transform: translateY(-100%); }
+  to   { transform: translateY(100vh); }
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}

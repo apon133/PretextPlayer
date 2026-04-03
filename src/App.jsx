@@ -1,0 +1,559 @@
+import { useState, useRef, useEffect, useCallback } from 'react';
+import './App.css';
+import { useAsciiRenderer, CHARSETS, COLOR_MODES } from './useAsciiRenderer';
+
+// ── Icon helpers (inline SVG to keep zero-dep) ──────────────────────
+const PlayIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+    <polygon points="5,3 19,12 5,21" />
+  </svg>
+);
+const PauseIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+    <rect x="6" y="4" width="4" height="16"/>
+    <rect x="14" y="4" width="4" height="16"/>
+  </svg>
+);
+const SkipBackIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+    <polygon points="19,20 9,12 19,4"/>
+    <rect x="5" y="4" width="2" height="16"/>
+  </svg>
+);
+const SkipFwdIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+    <polygon points="5,4 15,12 5,20"/>
+    <rect x="17" y="4" width="2" height="16"/>
+  </svg>
+);
+const VolumeIcon = ({ muted }) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+    {muted
+      ? <><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15" stroke="currentColor" strokeWidth="2"/><line x1="17" y1="9" x2="23" y2="15" stroke="currentColor" strokeWidth="2"/></>
+      : <><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></>
+    }
+  </svg>
+);
+const UploadIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+    <polyline points="17 8 12 3 7 8"/>
+    <line x1="12" y1="3" x2="12" y2="15"/>
+  </svg>
+);
+
+function formatTime(secs) {
+  if (!isFinite(secs)) return '0:00';
+  const m = Math.floor(secs / 60);
+  const s = Math.floor(secs % 60).toString().padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+// ── FPS badge (re-renders ~1/s, isolated component) ──────────────────
+function FpsBadge({ getFps }) {
+  const [fps, setFps] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setFps(getFps()), 800);
+    return () => clearInterval(id);
+  }, [getFps]);
+
+  const cls = fps >= 28 ? 'good' : fps >= 15 ? 'warn' : 'poor';
+  return (
+    <div className="perf-bar">
+      <div className={`perf-dot ${cls}`} />
+      <span className="perf-label">Render FPS</span>
+      <span className="perf-value">{fps}</span>
+    </div>
+  );
+}
+
+export default function App() {
+  // ── State ──────────────────────────────────────────────────────
+  const [videoSrc, setVideoSrc]       = useState(null);
+  const [fileName, setFileName]       = useState('');
+  const [isPlaying, setIsPlaying]     = useState(false);
+  const [duration, setDuration]       = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [fontSize, setFontSize]       = useState(9);
+  const [charsetKey, setCharsetKey]   = useState('standard');
+  const [colorMode, setColorMode]     = useState('green');
+  const [muted, setMuted]             = useState(false);
+  const [volume, setVolume]           = useState(1);
+  const [isDragging, setIsDragging]   = useState(false);
+  const [videoSize, setVideoSize]     = useState({ w: 0, h: 0 });
+  const [hasVideo, setHasVideo]       = useState(false);
+
+  const canvasRef    = useRef(null);
+  const videoRef     = useRef(null);
+  const wrapperRef   = useRef(null);
+  const fileInputRef = useRef(null);
+
+  // ── ASCII renderer (Pretext-powered) ────────────────────────────
+  const { getFps, drawOnce } = useAsciiRenderer({
+    canvasRef,
+    videoRef,
+    fontSize,
+    charsetKey,
+    colorMode,
+    isPlaying,
+  });
+
+  // ── Canvas resize observer ──────────────────────────────────────
+  useEffect(() => {
+    if (!wrapperRef.current) return;
+    const ro = new ResizeObserver((entries) => {
+      const { width, height } = entries[0].contentRect;
+      const canvas = canvasRef.current;
+      if (canvas) {
+        canvas.width  = Math.floor(width);
+        canvas.height = Math.floor(height);
+      }
+      if (!isPlaying && hasVideo) drawOnce();
+    });
+    ro.observe(wrapperRef.current);
+    return () => ro.disconnect();
+  }, [wrapperRef, canvasRef, isPlaying, hasVideo, drawOnce]);
+
+  // ── Video event wiring ──────────────────────────────────────────
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const onLoaded  = () => {
+      setDuration(video.duration);
+      setVideoSize({ w: video.videoWidth, h: video.videoHeight });
+      setHasVideo(true);
+      // Size canvas to wrapper on first load
+      const wrapper = wrapperRef.current;
+      if (wrapper && canvasRef.current) {
+        canvasRef.current.width  = wrapper.clientWidth;
+        canvasRef.current.height = wrapper.clientHeight;
+      }
+      drawOnce();
+    };
+    const onTimeUpdate = () => setCurrentTime(video.currentTime);
+    const onEnded      = () => setIsPlaying(false);
+
+    video.addEventListener('loadedmetadata', onLoaded);
+    video.addEventListener('timeupdate', onTimeUpdate);
+    video.addEventListener('ended', onEnded);
+    return () => {
+      video.removeEventListener('loadedmetadata', onLoaded);
+      video.removeEventListener('timeupdate', onTimeUpdate);
+      video.removeEventListener('ended', onEnded);
+    };
+  }, [videoSrc, drawOnce]);
+
+  // ── File handling ───────────────────────────────────────────────
+  const loadFile = useCallback((file) => {
+    if (!file || !file.type.startsWith('video/')) return;
+    const url = URL.createObjectURL(file);
+    setVideoSrc(url);
+    setFileName(file.name);
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setHasVideo(false);
+  }, []);
+
+  const onFileChange = (e) => {
+    if (e.target.files?.[0]) loadFile(e.target.files[0]);
+  };
+
+  // Drag & drop
+  const onDragOver  = (e) => { e.preventDefault(); setIsDragging(true); };
+  const onDragLeave = ()  => setIsDragging(false);
+  const onDrop      = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    loadFile(e.dataTransfer.files[0]);
+  };
+
+  // ── Playback controls ───────────────────────────────────────────
+  const togglePlay = () => {
+    const v = videoRef.current;
+    if (!v || !hasVideo) return;
+    if (isPlaying) { v.pause(); setIsPlaying(false); }
+    else           { v.play();  setIsPlaying(true);  }
+  };
+
+  const seekTo = (time) => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.currentTime = time;
+    setCurrentTime(time);
+    if (!isPlaying) setTimeout(drawOnce, 50);
+  };
+
+  const onTimelineClick = (e) => {
+    if (!duration) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = (e.clientX - rect.left) / rect.width;
+    seekTo(ratio * duration);
+  };
+
+  const skipBack = () => seekTo(Math.max(0, currentTime - 5));
+  const skipFwd  = () => seekTo(Math.min(duration, currentTime + 5));
+
+  const onVolumeChange = (e) => {
+    const v = parseFloat(e.target.value);
+    setVolume(v);
+    if (videoRef.current) videoRef.current.volume = v;
+    setMuted(v === 0);
+  };
+
+  const toggleMute = () => {
+    if (!videoRef.current) return;
+    const next = !muted;
+    setMuted(next);
+    videoRef.current.muted = next;
+  };
+
+  // Grid: cols, rows
+  const cols = Math.max(1, Math.floor((canvasRef.current?.width  ?? 800) / (fontSize * 0.6)));
+  const rows = Math.max(1, Math.floor((canvasRef.current?.height ?? 500) / (fontSize * 1.2)));
+  const progress = duration ? currentTime / duration : 0;
+
+  return (
+    <div className="app">
+      {/* ── Hidden file input ── */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="video/*"
+        onChange={onFileChange}
+        id="video-file-input"
+        className="sr-only"
+        aria-label="Upload a video file"
+      />
+      {/* ── Hidden video element ── */}
+      <video
+        ref={videoRef}
+        src={videoSrc}
+        muted={muted}
+        playsInline
+        preload="auto"
+        style={{ display: 'none' }}
+        crossOrigin="anonymous"
+      />
+
+      {/* ══════════════════════════════════════════
+          HEADER
+          ══════════════════════════════════════════ */}
+      <header className="header" role="banner">
+        <div className="header-logo">
+          <div className="logo-icon">Aa</div>
+          <div>
+            <span className="logo-text">ASCII Player</span>
+            <span className="logo-sub">Pretext-Powered · Real-Time Text Art</span>
+          </div>
+        </div>
+        <div className="header-badge" aria-label="Pretext library active">
+          <div className="header-badge-dot" />
+          @chenglou/pretext active
+        </div>
+      </header>
+
+      {/* ══════════════════════════════════════════
+          MAIN LAYOUT
+          ══════════════════════════════════════════ */}
+      <main className="main-layout" role="main">
+
+        {/* ── Canvas Area ── */}
+        <div className="canvas-area">
+          <div
+            className={`canvas-wrapper ${!hasVideo ? 'drop-zone' : ''} ${isDragging ? 'drag-over' : ''}`}
+            ref={wrapperRef}
+            onDragOver={!hasVideo ? onDragOver : undefined}
+            onDragLeave={!hasVideo ? onDragLeave : undefined}
+            onDrop={!hasVideo ? onDrop : undefined}
+            onClick={!hasVideo ? () => fileInputRef.current?.click() : undefined}
+            role={!hasVideo ? 'button' : undefined}
+            tabIndex={!hasVideo ? 0 : undefined}
+            onKeyDown={!hasVideo ? (e) => e.key === 'Enter' && fileInputRef.current?.click() : undefined}
+            aria-label={!hasVideo ? 'Drop a video here or click to upload' : undefined}
+          >
+            {/* Scanlines overlay (CRT effect) */}
+            <div className="canvas-scanlines" aria-hidden="true" />
+
+            {/* ASCII canvas — always present, hidden when no video */}
+            <canvas
+              ref={canvasRef}
+              className="ascii-canvas"
+              id="ascii-output-canvas"
+              aria-label="ASCII video output"
+              style={{
+                width: '100%',
+                height: '100%',
+                display: hasVideo ? 'block' : 'none',
+              }}
+            />
+
+            {/* Drop zone overlay (shown when no video) */}
+            {!hasVideo && (
+              <>
+                <div className="drop-zone-border" aria-hidden="true" />
+                <div className="drop-zone-content">
+                  <div className="drop-zone-icon" aria-hidden="true">🎬</div>
+                  <h1 className="drop-zone-title">Drop your video here</h1>
+                  <p className="drop-zone-sub">
+                    Drag &amp; drop a video file, or click to browse
+                  </p>
+                  <div className="drop-zone-formats" aria-label="Supported formats">
+                    {['MP4','WEBM','MOV','AVI','MKV'].map(f => (
+                      <span key={f} className="format-badge">{f}</span>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="upload-btn"
+                    onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
+                    id="upload-video-btn"
+                  >
+                    <UploadIcon />
+                    Browse files
+                  </button>
+                  <p className="empty-hint">or press Space to start after upload</p>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* ── Playback bar ── */}
+          {hasVideo && (
+            <div className="canvas-bar" role="toolbar" aria-label="Playback controls">
+              {/* Skip back */}
+              <div className="controls">
+                <button
+                  type="button"
+                  className="ctrl-btn"
+                  onClick={skipBack}
+                  aria-label="Skip back 5 seconds"
+                  title="−5s"
+                >
+                  <SkipBackIcon />
+                </button>
+
+                {/* Play / Pause */}
+                <button
+                  type="button"
+                  className="ctrl-btn primary"
+                  onClick={togglePlay}
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                  id="play-pause-btn"
+                >
+                  {isPlaying ? <PauseIcon /> : <PlayIcon />}
+                </button>
+
+                {/* Skip forward */}
+                <button
+                  type="button"
+                  className="ctrl-btn"
+                  onClick={skipFwd}
+                  aria-label="Skip forward 5 seconds"
+                  title="+5s"
+                >
+                  <SkipFwdIcon />
+                </button>
+              </div>
+
+              {/* Timeline */}
+              <div
+                className="timeline-track"
+                role="slider"
+                aria-label="Video timeline"
+                aria-valuenow={Math.round(currentTime)}
+                aria-valuemin={0}
+                aria-valuemax={Math.round(duration)}
+                tabIndex={0}
+                onClick={onTimelineClick}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft')  seekTo(Math.max(0, currentTime - 2));
+                  if (e.key === 'ArrowRight') seekTo(Math.min(duration, currentTime + 2));
+                }}
+                id="timeline-slider"
+              >
+                <div className="timeline-fill" style={{ width: `${progress * 100}%` }} />
+                <div className="timeline-thumb" style={{ left: `${progress * 100}%` }} />
+              </div>
+
+              {/* Time */}
+              <div className="time-display" aria-live="polite">
+                {formatTime(currentTime)} / {formatTime(duration)}
+              </div>
+
+              {/* Volume */}
+              <div className="volume-row">
+                <button
+                  type="button"
+                  className="volume-icon"
+                  onClick={toggleMute}
+                  aria-label={muted ? 'Unmute' : 'Mute'}
+                >
+                  <VolumeIcon muted={muted} />
+                </button>
+                <input
+                  type="range"
+                  min={0} max={1} step={0.01}
+                  value={muted ? 0 : volume}
+                  onChange={onVolumeChange}
+                  style={{ width: 72 }}
+                  aria-label="Volume"
+                  id="volume-slider"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ══════════════════════════════════════════
+            SIDEBAR
+            ══════════════════════════════════════════ */}
+        <aside className="sidebar" aria-label="Settings panel">
+
+          {/* ── Upload section ── */}
+          <div className="sidebar-section">
+            <p className="section-label">📁 Video Source</p>
+            <div className="sidebar-upload">
+              {fileName && (
+                <div className="sidebar-filename">
+                  <span className="file-icon">🎞</span>
+                  <span title={fileName}>{fileName}</span>
+                </div>
+              )}
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => fileInputRef.current?.click()}
+                id="sidebar-upload-btn"
+              >
+                <UploadIcon />
+                {fileName ? 'Change video' : 'Upload video'}
+              </button>
+            </div>
+          </div>
+
+          {/* ── Stats ── */}
+          {hasVideo && (
+            <div className="sidebar-section">
+              <p className="section-label">📊 Live Stats</p>
+              <div className="stats-grid">
+                <div className="stat-card">
+                  <div className="stat-value">{cols}×{rows}</div>
+                  <div className="stat-label">Grid (cols×rows)</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-value">{cols * rows > 999 ? `${(cols * rows / 1000).toFixed(1)}k` : cols * rows}</div>
+                  <div className="stat-label">Total cells</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-value">{videoSize.w}×{videoSize.h}</div>
+                  <div className="stat-label">Source resolution</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-value">{fontSize}px</div>
+                  <div className="stat-label">Font size</div>
+                </div>
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <FpsBadge getFps={getFps} />
+              </div>
+              <div className="info-chip">
+                <span>⚡</span>
+                <span>Text measured via Pretext — zero DOM reflow</span>
+              </div>
+            </div>
+          )}
+
+          {/* ── Text density / font size ── */}
+          <div className="sidebar-section">
+            <p className="section-label">🔡 Text Settings</p>
+            <div className="slider-group">
+              <div className="slider-item">
+                <div className="slider-header">
+                  <span className="slider-name">
+                    <span className="slider-name-icon">📐</span>
+                    Font size (density)
+                  </span>
+                  <span className="slider-value" aria-live="polite">{fontSize}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={4}
+                  max={24}
+                  step={1}
+                  value={fontSize}
+                  id="font-size-slider"
+                  aria-label="Font size — smaller means denser ASCII grid"
+                  onChange={(e) => {
+                    setFontSize(Number(e.target.value));
+                    if (!isPlaying) setTimeout(drawOnce, 50);
+                  }}
+                  style={{
+                    background: `linear-gradient(to right, #63d2ff ${((fontSize - 4) / 20) * 100}%, #1f2840 0%)`
+                  }}
+                />
+                <p className="info-chip">
+                  ← smaller = denser art &nbsp;·&nbsp; larger = bolder →
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Charset selector ── */}
+          <div className="sidebar-section">
+            <p className="section-label">🔤 Character Set</p>
+            <div className="charset-grid">
+              {Object.entries(CHARSETS).map(([key, { label, chars }]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`charset-btn ${charsetKey === key ? 'active' : ''}`}
+                  onClick={() => { setCharsetKey(key); if (!isPlaying) setTimeout(drawOnce, 50); }}
+                  aria-pressed={charsetKey === key}
+                  aria-label={`Character set: ${label}`}
+                  id={`charset-${key}-btn`}
+                >
+                  <span className="charset-label">{label}</span>
+                  <span className="charset-preview">{chars.slice(0, 12)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* ── Color mode ── */}
+          <div className="sidebar-section">
+            <p className="section-label">🎨 Color Mode</p>
+            <div className="color-mode-grid">
+              {Object.entries(COLOR_MODES).map(([key, { label, icon }]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`color-mode-btn ${colorMode === key ? 'active' : ''}`}
+                  onClick={() => { setColorMode(key); if (!isPlaying) setTimeout(drawOnce, 50); }}
+                  aria-pressed={colorMode === key}
+                  aria-label={`Color mode: ${label}`}
+                  id={`color-mode-${key}-btn`}
+                >
+                  <span className="color-mode-icon">{icon}</span>
+                  <span className="color-mode-label">{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* ── Pretext attribution ── */}
+          <div className="sidebar-section">
+            <div className="pretext-badge">
+              <span>⚡ Powered by</span>
+              <a href="https://pretextjs.dev" target="_blank" rel="noopener noreferrer">
+                @chenglou/pretext
+              </a>
+              <span>— zero DOM reflow text layout</span>
+            </div>
+          </div>
+
+        </aside>
+      </main>
+    </div>
+  );
+}
