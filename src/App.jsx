@@ -98,9 +98,21 @@ export default function App() {
   // ── Recording/export state ────────────────────────────────────
   const [isRecording, setIsRecording]     = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const [recordResolution, setRecordResolution] = useState('1080p');
+
+  // Resolution presets for the high-res recording canvas
+  const RESOLUTIONS = {
+    '720p':  { w: 1280,  h: 720,  label: '720p' },
+    '1080p': { w: 1920,  h: 1080, label: '1080p' },
+    '1440p': { w: 2560,  h: 1440, label: '1440p' },
+    '4k':    { w: 3840,  h: 2160, label: '4K' },
+  };
+
   const mediaRecorderRef = useRef(null);
   const recordChunksRef  = useRef([]);
   const recordTimerRef   = useRef(null);
+  const recordRafRef     = useRef(null);     // RAF for high-res render loop
+  const isRecordingRef   = useRef(false);   // sync flag for the RAF loop
   // Web Audio — created once, reused across recordings
   const audioCtxRef  = useRef(null);
   const audioDestRef = useRef(null);
@@ -110,8 +122,8 @@ export default function App() {
   const wrapperRef   = useRef(null);
   const fileInputRef = useRef(null);
 
-  // ── ASCII renderer (Pretext-powered) ────────────────────────────
-  const { getFps, drawOnce } = useAsciiRenderer({
+  // ── ASCII renderer (Pretext-powered) ───────────────────────────────
+  const { getFps, drawOnce, drawToCanvas } = useAsciiRenderer({
     canvasRef,
     videoRef,
     fontSize,
@@ -232,27 +244,40 @@ export default function App() {
 
   // ── Recording / Export ───────────────────────────────────────
   const startRecording = useCallback(() => {
-    const canvas = canvasRef.current;
-    const video  = videoRef.current;
-    if (!canvas || !video || isRecording) return;
+    const video = videoRef.current;
+    if (!video || isRecording) return;
 
     recordChunksRef.current = [];
+    isRecordingRef.current  = true;
 
-    // 1. Canvas visual stream
-    const canvasStream = canvas.captureStream(30);
+    // ── 1. Create a dedicated HIGH-RES canvas for recording ────────
+    // We render ASCII art to this canvas separately from the display canvas,
+    // so the output resolution is always the chosen preset (up to 4K),
+    // regardless of how small the UI window is.
+    const res = RESOLUTIONS[recordResolution] ?? RESOLUTIONS['1080p'];
+    const recCanvas = document.createElement('canvas');
+    recCanvas.width  = res.w;
+    recCanvas.height = res.h;
 
-    // 2. Audio via Web Audio API (blob: URLs are same-origin; crossOrigin
-    //    is NOT set on the video element so captureStream audio is allowed).
-    //    createMediaElementSource() may only be called once per element,
-    //    so we cache the AudioContext and reuse it across recordings.
+    // ── 2. High-res render loop (draws to the recording canvas via drawToCanvas) ─
+    const renderLoop = () => {
+      if (!isRecordingRef.current) return;
+      drawToCanvas(recCanvas); // zero DOM reflow, Pretext-measured character grid
+      recordRafRef.current = requestAnimationFrame(renderLoop);
+    };
+    recordRafRef.current = requestAnimationFrame(renderLoop);
+
+    // ── 3. Audio via Web Audio API ────────────────────────────────
+    // blob: URLs are same-origin — no crossOrigin attr needed, so
+    // captureStream() audio capture works without restriction.
     let audioTracks = [];
     try {
       if (!audioCtxRef.current) {
         const ctx  = new (window.AudioContext || window.webkitAudioContext)();
         const dest = ctx.createMediaStreamDestination();
         const src  = ctx.createMediaElementSource(video);
-        src.connect(dest);           // to recording
-        src.connect(ctx.destination); // to speakers
+        src.connect(dest);            // route to recording
+        src.connect(ctx.destination); // also route to speakers
         audioCtxRef.current  = ctx;
         audioDestRef.current = dest;
       }
@@ -262,13 +287,13 @@ export default function App() {
       console.warn('[ASCII Player] Audio capture unavailable, video-only:', err);
     }
 
-    // 3. Merge tracks
+    // ── 4. Merge high-res video track + audio track ──────────────────
     const combined = new MediaStream([
-      ...canvasStream.getVideoTracks(),
+      ...recCanvas.captureStream(30).getVideoTracks(),
       ...audioTracks,
     ]);
 
-    // 4. Best codec with opus audio
+    // ── 5. Best codec ────────────────────────────────────────────
     const mimeType = [
       'video/webm;codecs=vp9,opus',
       'video/webm;codecs=vp8,opus',
@@ -284,7 +309,7 @@ export default function App() {
       const url  = URL.createObjectURL(blob);
       const a    = document.createElement('a');
       a.href     = url;
-      a.download = `${fileName.replace(/\.[^.]+$/, '') || 'ascii-art'}-ascii.webm`;
+      a.download = `${fileName.replace(/\.[^.]+$/, '') || 'ascii-art'}-${recordResolution}-ascii.webm`;
       a.click();
       URL.revokeObjectURL(url);
       recordChunksRef.current = [];
@@ -295,9 +320,11 @@ export default function App() {
     setIsRecording(true);
     setRecordSeconds(0);
     recordTimerRef.current = setInterval(() => setRecordSeconds((s) => s + 1), 1000);
-  }, [canvasRef, videoRef, isRecording, fileName]);
+  }, [videoRef, isRecording, drawToCanvas, fileName, recordResolution, RESOLUTIONS]);
 
   const stopRecording = useCallback(() => {
+    isRecordingRef.current = false;                          // stop render loop
+    if (recordRafRef.current) cancelAnimationFrame(recordRafRef.current);
     clearInterval(recordTimerRef.current);
     mediaRecorderRef.current?.stop();
     setIsRecording(false);
@@ -656,6 +683,23 @@ export default function App() {
               <p className="section-label">⬇️ Export ASCII</p>
               <div className="download-group">
 
+                {/* Resolution selector */}
+                <div className="resolution-grid">
+                  {Object.entries(RESOLUTIONS).map(([key, { label }]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`res-btn ${recordResolution === key ? 'active' : ''}`}
+                      onClick={() => !isRecording && setRecordResolution(key)}
+                      disabled={isRecording}
+                      aria-pressed={recordResolution === key}
+                      title={`Record at ${label} resolution (${RESOLUTIONS[key].w}×${RESOLUTIONS[key].h})`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
                 {/* Record → WebM */}
                 {!isRecording ? (
                   <button
@@ -663,10 +707,10 @@ export default function App() {
                     className="btn-download record"
                     onClick={startRecording}
                     id="record-ascii-btn"
-                    title="Record ASCII canvas as WebM video with audio"
+                    title={`Record ASCII canvas at ${RESOLUTIONS[recordResolution]?.label} with audio`}
                   >
                     <RecordIcon active={false} />
-                    Record as Video
+                    Record {RESOLUTIONS[recordResolution]?.label} Video
                   </button>
                 ) : (
                   <button
@@ -674,7 +718,6 @@ export default function App() {
                     className="btn-download record recording"
                     onClick={stopRecording}
                     id="stop-record-btn"
-                    title="Stop recording and download the WebM file"
                   >
                     <RecordIcon active />
                     Stop &amp; Save
@@ -699,8 +742,8 @@ export default function App() {
 
                 <p className="info-chip" style={{ marginTop: 0 }}>
                   {isRecording
-                    ? '🔴 Recording… play video to capture frames'
-                    : '💡 Hit Record then Play to export ASCII video'}
+                    ? `🔴 Recording ${RESOLUTIONS[recordResolution]?.label}… play video to capture`
+                    : '💡 Choose resolution, hit Record, then Play'}
                 </p>
               </div>
             </div>

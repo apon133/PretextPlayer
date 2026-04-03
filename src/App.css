@@ -768,6 +768,47 @@ input[type="range"]::-webkit-slider-runnable-track {
   animation: blink 2s infinite;
 }
 
+/* ── Resolution selector ── */
+.resolution-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.res-btn {
+  padding: 7px 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  transition: var(--transition);
+  text-align: center;
+  letter-spacing: 0.3px;
+}
+
+.res-btn:hover:not(:disabled) {
+  border-color: var(--border-glow);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+.res-btn.active {
+  border-color: var(--border-accent);
+  background: var(--grad-glow);
+  color: var(--accent-cyan);
+  box-shadow: 0 0 12px rgba(99,210,255,0.12);
+}
+
+.res-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* ── Download / Export ── */
 .download-group {
   display: flex;
