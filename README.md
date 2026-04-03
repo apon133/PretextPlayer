@@ -35,8 +35,8 @@ A professional-grade, real-time ASCII video player powered by `@chenglou/pretext
 
 1.  **Clone the repository:**
     ```bash
-    git clone https://github.com/mdaponahmed/pretext-porcess.git
-    cd pretext-porcess
+    git clone https://github.com/apon133/PretextPlayer.git
+    cd PretextPlayer
     ```
 
 2.  **Install dependencies:**
@@ -66,4 +66,4 @@ This project is licensed under the **MIT License**. See the [LICENSE](./LICENSE)
 
 ---
 
-Created with ❤️ by [mdaponahmed](https://github.com/mdaponahmed)
+Created with ❤️ by [apon133](https://github.com/apon133)
