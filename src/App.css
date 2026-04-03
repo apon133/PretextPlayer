@@ -93,6 +93,12 @@
   display: block;
 }
 
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -102,13 +108,12 @@
 .github-link {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
   background: var(--bg-card);
   border: 1px solid var(--border-dim);
-  border-radius: 100px;
-  font-size: 13px;
-  font-weight: 600;
+  border-radius: 50%;
   color: var(--text-secondary);
   text-decoration: none;
   transition: all 0.25s ease;
@@ -119,12 +124,12 @@
   color: var(--accent-cyan);
   background: var(--bg-elevated);
   transform: translateY(-1px);
-  box-shadow: 0 4px 15px rgba(99, 210, 255, 0.1);
+  box-shadow: 0 4px 15px rgba(99, 210, 255, 0.15);
 }
 
 .github-link svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 .header-badge {

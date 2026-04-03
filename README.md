@@ -1,6 +1,3 @@
-<div align="center">
-  <img src="/Users/mdaponahmed/.gemini/antigravity/brain/075d8871-c345-4760-8447-b0ea56b71d2f/cinemascii_header_banner_1775186590697.png" alt="CinemASCII - Real-time ASCII Video Player Header" width="100%" />
-
   # CinemASCII 🎞️
   ### The Professional High-Performance Real-time ASCII Video Renderer
   
@@ -40,7 +37,7 @@ CinemASCII is built for performance and modern browser compatibility.
 
 *   **React 19:** Utilizing the latest React features for efficient UI management.
 *   **Vite 8:** Lightning-fast HMR and build optimizations.
-*   **@chenglou/pretext:** The powerhouse typography engine that makes 60fps ASCII possible.
+*   **@chenglou/pretext:** The powerhouse typography engine that makes 60fps ASCII possible. [Library Source](https://github.com/chenglou/pretext)
 *   **Web Audio API:** Ensures perfectly synchronized audio capture during video recordings.
 *   **MediaStream Recording API:** For high-fidelity, lossless video exports directly from the canvas.
 
@@ -89,6 +86,9 @@ Yes. CinemASCII supports high-resolution recording (up to 4K WebM) with synchron
 ## 📄 License
 
 This project is licensed under the **MIT License**. See the [LICENSE](./LICENSE) file for more details.
+
+## 📚 Library
+Powered by the high-performance typography engine: [Pretext](https://github.com/chenglou/pretext)
 
 ---
 
