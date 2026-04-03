@@ -1,34 +1,48 @@
-# CinemASCII 🎞️
+<div align="center">
+  <img src="/Users/mdaponahmed/.gemini/antigravity/brain/075d8871-c345-4760-8447-b0ea56b71d2f/cinemascii_header_banner_1775186590697.png" alt="CinemASCII - Real-time ASCII Video Player Header" width="100%" />
 
-A professional-grade, real-time ASCII video player powered by `@chenglou/pretext`. Move beyond simple text-conversion tools—this is a high-performance rendering engine that turns video into fluid, cinematic ASCII art with zero DOM reflow.
+  # CinemASCII 🎞️
+  ### The Professional High-Performance Real-time ASCII Video Renderer
+  
+  [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+  [![React](https://img.shields.io/badge/React-19-blue.svg)](https://react.dev/)
+  [![Vite](https://img.shields.io/badge/Vite-8-purple.svg)](https://vitejs.dev/)
+  [![SEO](https://img.shields.io/badge/SEO-Optimized-green.svg)](#)
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![React](https://img.shields.io/badge/React-19-blue.svg)
-![Vite](https://img.shields.io/badge/Vite-8-purple.svg)
+  **CinemASCII** is not just an ASCII converter; it's a high-performance **real-time video-to-text rendering engine**. Powered by `@chenglou/pretext`, it transforms any video file into fluid, cinematic ASCII art directly in your browser with **zero DOM reflow** and professional-grade export capabilities.
 
-## ✨ Features
+  [**Live Demo**](#) | [**Report Bug**](https://github.com/apon133/PretextPlayer/issues) | [**Request Feature**](https://github.com/apon133/PretextPlayer/issues)
 
-- **Real-Time ASCII Transformation:** Fluid 60fps rendering of any video file directly in the browser.
-- **Zero DOM Reflow:** Uses Pretext's Canvas font engine for pure arithmetic layout and maximum performance.
-- **High-Resolution Recording:** Export your ASCII creations at **720p, 1080p, 1440p, or 4K** WebM.
-- **Dynamic Color Modes:** Matrix (Green), Classic Color, Amber, Cyan, White, and Hue-shifting.
-- **Custom Character Sets:** Multiple presets (Standard, Blocks, Binary, Matrix) plus the ability to define your own density mappings.
-- **Snapshots:** One-click PNG capture of your current ASCII frame.
-- **CRT Aethestic:** Optional scanline overlays for that perfect vintage terminal feel.
+</div>
 
-## 🚀 Tech Stack
+---
 
-- **React 19**
-- **Vite 8**
-- **@chenglou/pretext** - High-performance typography engine.
-- **Web Audio API** - For synchronized audio capture during recording.
-- **MediaStream Recording API** - For high-fidelity video exports.
+## 🌟 Key Features
 
-## 🛠️ Getting Started
+CinemASCII leverages cutting-edge web technologies to deliver an unparalleled ASCII experience.
+
+- **🚀 Real-Time 60FPS Rendering:** Experience fluid, lag-free ASCII transformation of any video file (MP4, WebM, MOV).
+- **⚡ High-Performance Typography:** Uses the Pretext's Canvas font engine for pure arithmetic layout—achieving speeds unreachable by traditional DOM-based tools.
+- **🎬 Ultra-HD Export Support:** Record and download your ASCII creations in **720p, 1080p, 1440p (2K), or 2160p (4K)** WebM format.
+- **🎨 Dynamic Visual Styles:** Choose from multiple themes: *Matrix (Green), Classic Color, Amber Terminal, Cyan Glow, and White Monochrome*.
+- **⌨️ Custom Character Mapping:** Use presets like *Standard, Blocks, Binary, or Matrix* characters, or define your own custom character density map.
+- **📸 High-Res Snapshots:** Capture beautiful PNG frames of your ASCII art with a single click.
+- **📺 Retro CRT Aesthetic:** Toggle scanlines and flicker effects for that authentic vintage terminal look.
+
+## 🛠️ The Tech Stack
+
+CinemASCII is built for performance and modern browser compatibility.
+
+*   **React 19:** Utilizing the latest React features for efficient UI management.
+*   **Vite 8:** Lightning-fast HMR and build optimizations.
+*   **@chenglou/pretext:** The powerhouse typography engine that makes 60fps ASCII possible.
+*   **Web Audio API:** Ensures perfectly synchronized audio capture during video recordings.
+*   **MediaStream Recording API:** For high-fidelity, lossless video exports directly from the canvas.
+
+## 🚀 Getting Started
 
 ### Prerequisites
-
-- Node.js (Latest stable version recommended)
+- Node.js (Latest stable version)
 - `pnpm` (recommended) or `npm`
 
 ### Installation
@@ -42,28 +56,37 @@ A professional-grade, real-time ASCII video player powered by `@chenglou/pretext
 2.  **Install dependencies:**
     ```bash
     pnpm install
-    # or
-    npm install
     ```
 
-3.  **Start the development server:**
+3.  **Launch Development Server:**
     ```bash
     pnpm dev
-    # or
-    npm run dev
     ```
 
-## 🎥 How to Use
+## 🎥 How to Use CinemASCII
 
-1.  **Upload:** Drag and drop any video file into the player or click "Browse files."
-2.  **Adjust:** Use the sidebar to tweak font size (density), choose looks (Matrix, Amber, etc.), and pick your preferred character set.
-3.  **Play:** Hits "Play" to see the real-time conversion.
-4.  **Export:** Select your target resolution (e.g., 4K), click "Record," and play the segment you want to save.
+1.  **Upload:** Drag & drop any video or click "Browse files."
+2.  **Customize:** Use the sidebar to adjust font size (character density) and select your color palette.
+3.  **Render:** Press "Play" to watch the real-time conversion.
+4.  **Export:** Select your resolution (up to 4K), click "Record," and save your ASCII masterpiece.
+
+## ❓ Why CinemASCII? (SEO FAQ)
+
+### Is this a video-to-ASCII converter?
+Yes, but unlike traditional converters that generate static text files, CinemASCII is a **real-time player** that renders video at 60fps using a specialized font engine.
+
+### Can I export the results?
+Yes. CinemASCII supports high-resolution recording (up to 4K WebM) with synchronized audio, making it perfect for creative video editing and social media.
+
+### What is Pretext?
+[Pretext](https://github.com/chenglou/pretext) is a high-performance typography engine that bypasses the browser's slow DOM layout in favor of fast canvas arithmetic.
 
 ## 📄 License
 
-This project is licensed under the **MIT License**. See the [LICENSE](./LICENSE) file for the full text.
+This project is licensed under the **MIT License**. See the [LICENSE](./LICENSE) file for more details.
 
 ---
 
-Created with ❤️ by [apon133](https://github.com/apon133)
+<p align="center">
+  Built with ❤️ for the ASCII Art Community by <a href="https://github.com/apon133">apon133</a>
+</p>
