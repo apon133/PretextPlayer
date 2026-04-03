@@ -7,11 +7,16 @@
   [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
   [![React](https://img.shields.io/badge/React-19-blue.svg)](https://react.dev/)
   [![Vite](https://img.shields.io/badge/Vite-8-purple.svg)](https://vitejs.dev/)
-  [![SEO](https://img.shields.io/badge/SEO-Optimized-green.svg)](#)
 
   **CinemASCII** is not just an ASCII converter; it's a high-performance **real-time video-to-text rendering engine**. Powered by `@chenglou/pretext`, it transforms any video file into fluid, cinematic ASCII art directly in your browser with **zero DOM reflow** and professional-grade export capabilities.
 
-  [**Live Demo**](#) | [**Report Bug**](https://github.com/apon133/PretextPlayer/issues) | [**Request Feature**](https://github.com/apon133/PretextPlayer/issues)
+  [**View Repo on GitHub**](https://github.com/apon133/PretextPlayer) | [**Report Bug**](https://github.com/apon133/PretextPlayer/issues)
+
+  ## 🎥 Demo Video
+
+  Check out the real-time rendering engine in action:
+
+  <video src="assets/demo.mp4" width="100%" controls autoplay muted loop title="CinemASCII Demo Video"></video>
 
 </div>
 
