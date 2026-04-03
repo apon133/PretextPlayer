@@ -41,6 +41,18 @@ const UploadIcon = () => (
     <line x1="12" y1="3" x2="12" y2="15"/>
   </svg>
 );
+const RecordIcon = ({ active }) => (
+  <svg width="14" height="14" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10" stroke={active ? '#f87171' : 'currentColor'} strokeWidth="2" fill="none"/>
+    <circle cx="12" cy="12" r="5" fill={active ? '#f87171' : 'currentColor'}/>
+  </svg>
+);
+const CameraIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+    <circle cx="12" cy="13" r="4"/>
+  </svg>
+);
 
 function formatTime(secs) {
   if (!isFinite(secs)) return '0:00';
@@ -82,6 +94,16 @@ export default function App() {
   const [isDragging, setIsDragging]   = useState(false);
   const [videoSize, setVideoSize]     = useState({ w: 0, h: 0 });
   const [hasVideo, setHasVideo]       = useState(false);
+
+  // ── Recording/export state ────────────────────────────────────
+  const [isRecording, setIsRecording]     = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const mediaRecorderRef = useRef(null);
+  const recordChunksRef  = useRef([]);
+  const recordTimerRef   = useRef(null);
+  // Web Audio — created once, reused across recordings
+  const audioCtxRef  = useRef(null);
+  const audioDestRef = useRef(null);
 
   const canvasRef    = useRef(null);
   const videoRef     = useRef(null);
@@ -208,6 +230,94 @@ export default function App() {
     videoRef.current.muted = next;
   };
 
+  // ── Recording / Export ───────────────────────────────────────
+  const startRecording = useCallback(() => {
+    const canvas = canvasRef.current;
+    const video  = videoRef.current;
+    if (!canvas || !video || isRecording) return;
+
+    recordChunksRef.current = [];
+
+    // 1. Canvas visual stream
+    const canvasStream = canvas.captureStream(30);
+
+    // 2. Audio via Web Audio API (blob: URLs are same-origin; crossOrigin
+    //    is NOT set on the video element so captureStream audio is allowed).
+    //    createMediaElementSource() may only be called once per element,
+    //    so we cache the AudioContext and reuse it across recordings.
+    let audioTracks = [];
+    try {
+      if (!audioCtxRef.current) {
+        const ctx  = new (window.AudioContext || window.webkitAudioContext)();
+        const dest = ctx.createMediaStreamDestination();
+        const src  = ctx.createMediaElementSource(video);
+        src.connect(dest);           // to recording
+        src.connect(ctx.destination); // to speakers
+        audioCtxRef.current  = ctx;
+        audioDestRef.current = dest;
+      }
+      if (audioCtxRef.current.state === 'suspended') audioCtxRef.current.resume();
+      audioTracks = audioDestRef.current.stream.getAudioTracks();
+    } catch (err) {
+      console.warn('[ASCII Player] Audio capture unavailable, video-only:', err);
+    }
+
+    // 3. Merge tracks
+    const combined = new MediaStream([
+      ...canvasStream.getVideoTracks(),
+      ...audioTracks,
+    ]);
+
+    // 4. Best codec with opus audio
+    const mimeType = [
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm',
+    ].find(MediaRecorder.isTypeSupported.bind(MediaRecorder)) ?? '';
+
+    const mr = new MediaRecorder(combined, mimeType ? { mimeType } : {});
+    mr.ondataavailable = (e) => { if (e.data.size > 0) recordChunksRef.current.push(e.data); };
+    mr.onstop = () => {
+      const blob = new Blob(recordChunksRef.current, { type: 'video/webm' });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href     = url;
+      a.download = `${fileName.replace(/\.[^.]+$/, '') || 'ascii-art'}-ascii.webm`;
+      a.click();
+      URL.revokeObjectURL(url);
+      recordChunksRef.current = [];
+    };
+
+    mr.start(100);
+    mediaRecorderRef.current = mr;
+    setIsRecording(true);
+    setRecordSeconds(0);
+    recordTimerRef.current = setInterval(() => setRecordSeconds((s) => s + 1), 1000);
+  }, [canvasRef, videoRef, isRecording, fileName]);
+
+  const stopRecording = useCallback(() => {
+    clearInterval(recordTimerRef.current);
+    mediaRecorderRef.current?.stop();
+    setIsRecording(false);
+    setRecordSeconds(0);
+  }, []);
+
+  // Auto-stop when video finishes
+  useEffect(() => {
+    if (!isPlaying && isRecording) stopRecording();
+  }, [isPlaying, isRecording, stopRecording]);
+
+  const downloadSnapshot = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const a    = document.createElement('a');
+    a.href     = canvas.toDataURL('image/png');
+    a.download = `${fileName.replace(/\.[^.]+$/, '') || 'ascii-frame'}-frame.png`;
+    a.click();
+  }, [canvasRef, fileName]);
+
   // Grid: cols, rows
   const cols = Math.max(1, Math.floor((canvasRef.current?.width  ?? 800) / (fontSize * 0.6)));
   const rows = Math.max(1, Math.floor((canvasRef.current?.height ?? 500) / (fontSize * 1.2)));
@@ -233,7 +343,6 @@ export default function App() {
         playsInline
         preload="auto"
         style={{ display: 'none' }}
-        crossOrigin="anonymous"
       />
 
       {/* ══════════════════════════════════════════
@@ -540,6 +649,62 @@ export default function App() {
               ))}
             </div>
           </div>
+
+          {/* ── Export / Download ── */}
+          {hasVideo && (
+            <div className="sidebar-section">
+              <p className="section-label">⬇️ Export ASCII</p>
+              <div className="download-group">
+
+                {/* Record → WebM */}
+                {!isRecording ? (
+                  <button
+                    type="button"
+                    className="btn-download record"
+                    onClick={startRecording}
+                    id="record-ascii-btn"
+                    title="Record ASCII canvas as WebM video with audio"
+                  >
+                    <RecordIcon active={false} />
+                    Record as Video
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-download record recording"
+                    onClick={stopRecording}
+                    id="stop-record-btn"
+                    title="Stop recording and download the WebM file"
+                  >
+                    <RecordIcon active />
+                    Stop &amp; Save
+                    <span className="rec-timer">
+                      {String(Math.floor(recordSeconds / 60)).padStart(2, '0')}
+                      :{String(recordSeconds % 60).padStart(2, '0')}
+                    </span>
+                  </button>
+                )}
+
+                {/* PNG snapshot of current frame */}
+                <button
+                  type="button"
+                  className="btn-download snapshot"
+                  onClick={downloadSnapshot}
+                  id="download-snapshot-btn"
+                  title="Save current ASCII frame as PNG"
+                >
+                  <CameraIcon />
+                  Save Frame as PNG
+                </button>
+
+                <p className="info-chip" style={{ marginTop: 0 }}>
+                  {isRecording
+                    ? '🔴 Recording… play video to capture frames'
+                    : '💡 Hit Record then Play to export ASCII video'}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* ── Pretext attribution ── */}
           <div className="sidebar-section">

@@ -768,6 +768,79 @@ input[type="range"]::-webkit-slider-runnable-track {
   animation: blink 2s infinite;
 }
 
+/* ── Download / Export ── */
+.download-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  width: 100%;
+  border: 1px solid transparent;
+  letter-spacing: 0.2px;
+}
+
+.btn-download.record {
+  background: var(--bg-elevated);
+  border-color: rgba(248,113,113,0.3);
+  color: #fca5a5;
+}
+
+.btn-download.record:hover {
+  background: rgba(248,113,113,0.12);
+  border-color: rgba(248,113,113,0.6);
+  color: #f87171;
+  box-shadow: 0 0 20px rgba(248,113,113,0.15);
+}
+
+.btn-download.record.recording {
+  background: rgba(248,113,113,0.12);
+  border-color: rgba(248,113,113,0.5);
+  color: #f87171;
+  animation: pulseGlow 1.5s infinite;
+}
+
+@keyframes pulseRecord {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(248,113,113,0.4); }
+  50%       { box-shadow: 0 0 0 6px rgba(248,113,113,0); }
+}
+
+.btn-download.record.recording {
+  animation: pulseRecord 1.2s infinite;
+}
+
+.rec-timer {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: rgba(248,113,113,0.2);
+  padding: 2px 7px;
+  border-radius: 100px;
+  letter-spacing: 1px;
+}
+
+.btn-download.snapshot {
+  background: var(--bg-elevated);
+  border-color: var(--border-glow);
+  color: var(--accent-cyan);
+}
+
+.btn-download.snapshot:hover {
+  background: var(--grad-glow);
+  border-color: var(--border-accent);
+  box-shadow: 0 0 20px rgba(99,210,255,0.12);
+}
+
 /* ── Pretext watermark badge ── */
 .pretext-badge {
   display: flex;
