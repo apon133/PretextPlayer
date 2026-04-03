@@ -88,6 +88,7 @@ export default function App() {
   const [currentTime, setCurrentTime] = useState(0);
   const [fontSize, setFontSize]       = useState(9);
   const [charsetKey, setCharsetKey]   = useState('standard');
+  const [customChars, setCustomChars] = useState(' .:-=+*#%@');
   const [colorMode, setColorMode]     = useState('green');
   const [muted, setMuted]             = useState(false);
   const [volume, setVolume]           = useState(1);
@@ -130,6 +131,7 @@ export default function App() {
     charsetKey,
     colorMode,
     isPlaying,
+    customChars,
   });
 
   // ── Canvas resize observer ──────────────────────────────────────
@@ -644,16 +646,61 @@ export default function App() {
                   key={key}
                   type="button"
                   className={`charset-btn ${charsetKey === key ? 'active' : ''}`}
-                  onClick={() => { setCharsetKey(key); if (!isPlaying) setTimeout(drawOnce, 50); }}
+                  onClick={() => {
+                    setCharsetKey(key);
+                    if (!isPlaying) setTimeout(drawOnce, 50);
+                  }}
                   aria-pressed={charsetKey === key}
                   aria-label={`Character set: ${label}`}
                   id={`charset-${key}-btn`}
                 >
                   <span className="charset-label">{label}</span>
-                  <span className="charset-preview">{chars.slice(0, 12)}</span>
+                  <span className="charset-preview">
+                    {key === 'custom' ? (customChars || '—').slice(0, 12) : chars.slice(0, 12)}
+                  </span>
                 </button>
               ))}
             </div>
+
+            {/* Custom charset input — shown only when Custom is selected */}
+            {charsetKey === 'custom' && (
+              <div className="custom-charset-wrap">
+                <label className="custom-charset-label" htmlFor="custom-charset-input">
+                  Your characters <span className="custom-charset-hint">(sparse → dense)</span>
+                </label>
+                <div className="custom-charset-row">
+                  <input
+                    id="custom-charset-input"
+                    type="text"
+                    className="custom-charset-input"
+                    value={customChars}
+                    placeholder=" .:-=+*#%@"
+                    maxLength={80}
+                    spellCheck={false}
+                    autoComplete="off"
+                    onChange={(e) => {
+                      setCustomChars(e.target.value);
+                      if (!isPlaying) setTimeout(drawOnce, 50);
+                    }}
+                    aria-label="Custom character set — type characters from sparse to dense"
+                  />
+                  <button
+                    type="button"
+                    className="custom-charset-reset"
+                    title="Reset to default"
+                    onClick={() => {
+                      setCustomChars(' .:-=+*#%@');
+                      if (!isPlaying) setTimeout(drawOnce, 50);
+                    }}
+                  >
+                    ↺
+                  </button>
+                </div>
+                <p className="custom-charset-tip">
+                  {customChars.length} chars · first = empty/space, last = densest
+                </p>
+              </div>
+            )}
           </div>
 
           {/* ── Color mode ── */}

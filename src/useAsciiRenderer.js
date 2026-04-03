@@ -33,6 +33,8 @@ export const CHARSETS = {
     // No space: every pixel gets a katakana char → full-screen matrix coverage
     chars: 'ｦｧｨｩｪｫｬｭｮｯｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ',
   },
+  // Placeholder for user-defined charset (actual chars come from App state)
+  custom: { label: 'Custom', chars: ' .:-=+*#%@' },
 };
 
 // ── Color modes ────────────────────────────────────────────────────────────
@@ -90,11 +92,15 @@ function getPretextHandle(text, fontStr) {
 // `offscreenCanvas` is reused for pixel-sampling (caller manages lifetime).
 // This function is framework-agnostic and has no React dependency.
 function _drawAsciiFrame(targetCanvas, offscreenCanvas, video, {
-  fontSize, charsetKey, colorMode, measureCell,
+  fontSize, charsetKey, colorMode, measureCell, customChars,
 }) {
   if (!targetCanvas || !video || video.readyState < 2) return;
 
-  const charset = CHARSETS[charsetKey]?.chars ?? CHARSETS.standard.chars;
+  // For 'custom' key, use the user-supplied string (fallback to default if empty)
+  const charset =
+    (charsetKey === 'custom' && customChars && customChars.length > 0)
+      ? customChars
+      : (CHARSETS[charsetKey]?.chars ?? CHARSETS.standard.chars);
   const colorFn = COLOR_MODES[colorMode]?.getColor ?? COLOR_MODES.green.getColor;
 
   const ctx = targetCanvas.getContext('2d');
@@ -153,6 +159,7 @@ function _drawAsciiFrame(targetCanvas, offscreenCanvas, video, {
 // ── Hook ──────────────────────────────────────────────────────────────────
 export function useAsciiRenderer({
   canvasRef, videoRef, fontSize, charsetKey, colorMode, isPlaying,
+  customChars = '', // user-typed custom charset string
 }) {
   const rafRef           = useRef(null);
   const offscreenRef     = useRef(null);        // single offscreen for display canvas
@@ -192,7 +199,7 @@ export function useAsciiRenderer({
 
     if (!offscreenRef.current) offscreenRef.current = document.createElement('canvas');
     _drawAsciiFrame(canvas, offscreenRef.current, video, {
-      fontSize, charsetKey, colorMode, measureCell,
+      fontSize, charsetKey, colorMode, measureCell, customChars,
     });
 
     // FPS accounting
@@ -219,9 +226,9 @@ export function useAsciiRenderer({
       offscreenCache.current.set(key, document.createElement('canvas'));
     }
     _drawAsciiFrame(targetCanvas, offscreenCache.current.get(key), video, {
-      fontSize, charsetKey, colorMode, measureCell,
+      fontSize, charsetKey, colorMode, measureCell, customChars,
     });
-  }, [videoRef, fontSize, charsetKey, colorMode, measureCell]);
+  }, [videoRef, fontSize, charsetKey, colorMode, measureCell, customChars]);
 
   // Animation loop
   const loop = useCallback((now) => {
